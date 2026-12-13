@@ -16,7 +16,7 @@
   // 이미 로그인된 상태로 시작 (24시간 세션)
   sessionStorage.setItem(
     "ai-office.session",
-    JSON.stringify({ token: "harness-token", email: "dg4708@gmail.com", exp: now + 3600 * 1000 })
+    JSON.stringify({ token: "harness-token", email: "harness@example.com", exp: now + 3600 * 1000 })
   );
 
   sessionStorage.setItem(
@@ -179,7 +179,7 @@
     }
 
     if (path === "/api/auth/google") {
-      return send({ ok: true, session_token: "harness-token", email: "dg4708@gmail.com", expires_in: 86400 });
+      return send({ ok: true, session_token: "harness-token", email: "harness@example.com", expires_in: 86400 });
     }
 
     return send({ detail: "harness: unknown path " + path }, 404);
