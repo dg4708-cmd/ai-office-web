@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>AI 비서실 · 피클 × 메타 뮤즈</title>
+<meta name="description" content="피클 AI와 메타 뮤즈가 한 방에서 지시를 받고, 4·6·8턴 자동 회의로 이어서 답하는 개인 비서실 대시보드." />
+<meta name="theme-color" content="#f5f6fa" />
+<link rel="icon" type="image/svg+xml" href="favicon.svg" />
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<link rel="stylesheet" href="styles.css" />
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+<div class="bg-decor" aria-hidden="true"></div>
+
+<!-- ── 설정 필요 화면 ───────────────────────────────────────────── -->
+<section id="screen-setup" class="screen screen--center" hidden>
+  <div class="setup-card">
+    <div class="setup-mark" aria-hidden="true">🔧</div>
+    <h1>값 2개만 채우면 문이 열려요</h1>
+    <p class="setup-lead">
+      지금은 <code>config.js</code>가 비어 있어서 로그인 버튼이 잠겨 있어요.
+      아래 값 2개를 넣고 새로고침하면 바로 쓸 수 있어요.
+    </p>
+    <ol class="setup-steps">
+      <li><span>1</span>Google Cloud에서 <b>OAuth 클라이언트 ID</b>(웹 애플리케이션)를 만들고, 승인된 JavaScript 원본에 이 페이지 주소를 넣어요.</li>
+      <li><span>2</span>Render에 릴레이 서버를 올리고 주소를 확인해요 (<code>/healthz</code>가 <code>ok</code>면 성공).</li>
+      <li><span>3</span>아래 값 2개를 <code>config.js</code>에 넣고 커밋해요.</li>
+    </ol>
+    <pre class="code-block" id="setupSnippet">window.AI_OFFICE_CONFIG = {
+  GOOGLE_CLIENT_ID: "…apps.googleusercontent.com",
+  RELAY_URL: "https://…onrender.com",
+};</pre>
+    <button class="copy-btn" id="copySnippet" type="button">복사</button>
+    <p class="setup-note">비밀값(<code>RELAY_SHARED_KEY</code> 등)은 이 화면에 절대 넣지 않아요. 서버 환경변수에만 둡니다.</p>
+  </div>
+</section>
+
+<!-- ── 로그인 화면 ─────────────────────────────────────────────── -->
+<section id="screen-login" class="screen screen--center" hidden>
+  <div class="login-card">
+    <div class="login-hero">
+      <span class="orb orb--mint" aria-hidden="true">🥒</span>
+      <span class="orb orb--lav" aria-hidden="true">✨</span>
+      <div class="login-mark" aria-hidden="true">🤖</div>
+    </div>
+    <h1>AI 비서실</h1>
+    <p class="login-sub">피클과 뮤즈가 같은 방에서 일해요.<br />지시는 한 번, 답은 두 갈래로.</p>
+    <ul class="login-points">
+      <li><b>💬 1회 질문</b><span>뮤즈 1분 · 피클 5분</span></li>
+      <li><b>🤝 자동 회의</b><span>4·6·8턴 번갈아 토론</span></li>
+      <li><b>🗂 한 방에 모아</b><span>지시·답변·회의 기록</span></li>
+    </ul>
+    <div id="gsiButton" class="gsi-slot"></div>
+    <p class="login-note" id="loginNote">허용된 구글 계정만 들어올 수 있어요. 로그인은 24시간 유지돼요.</p>
+    <button class="ghost-btn" id="retryGoogle" type="button" hidden>구글 버튼 다시 불러오기</button>
+  </div>
+</section>
+
+<!-- ── 본 화면 ─────────────────────────────────────────────────── -->
+<section id="screen-app" class="screen" hidden>
+  <header class="appbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">🤖</span>
+      <span class="brand-text">
+        <strong>AI 비서실</strong>
+        <small>피클 × 메타 뮤즈</small>
+      </span>
+    </div>
+    <div class="appbar-right">
+      <button class="sync-pill" id="syncPill" type="button" title="지금 동기화">
+        <span class="sync-dot" id="syncDot"></span>
+        <span id="syncLabel">연결 중</span>
+      </button>
+      <button class="icon-btn" id="logoutBtn" type="button" aria-label="로그아웃" title="로그아웃">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="화면 전환">
+    <span class="tab-indicator" id="tabIndicator" aria-hidden="true"></span>
+    <button class="tab is-active" data-tab="desk" role="tab" aria-selected="true">
+      비서실 지시 <span class="tab-count" id="deskCount">0</span>
+    </button>
+    <button class="tab" data-tab="room" role="tab" aria-selected="false">
+      에이전트 채팅방 <span class="tab-count" id="roomCount">0</span>
+    </button>
+  </nav>
+
+  <main class="main">
+    <!-- 비서실 지시 -->
+    <section class="panel" id="panel-desk" role="tabpanel" aria-label="비서실 지시">
+      <div class="desk-hero">
+        <p class="kicker">1회 질문</p>
+        <h2>한 번 묻고, 답은 카드로</h2>
+        <p class="desk-sub">뮤즈는 1분, 피클은 5분 안에 답해요. 25초마다 새 답을 확인합니다.</p>
+      </div>
+
+      <div class="target-select" role="group" aria-label="누가 답할까요">
+        <button class="target is-active" type="button" data-target="web">
+          <span class="target-avatar target-avatar--muse" aria-hidden="true">✨</span>
+          <span class="target-body"><b>메타 뮤즈</b><small>기획 · 아이디어 · 카피</small></span>
+          <span class="target-check" aria-hidden="true">✓</span>
+        </button>
+        <button class="target" type="button" data-target="pickle">
+          <span class="target-avatar target-avatar--pickle" aria-hidden="true">🥒</span>
+          <span class="target-body"><b>피클 AI</b><small>실행 · 확인 · 정리</small></span>
+          <span class="target-check" aria-hidden="true">✓</span>
+        </button>
+      </div>
+
+      <form class="desk-form" id="deskForm">
+        <label class="sr-only" for="deskInput">지시 내용</label>
+        <textarea id="deskInput" rows="2" maxlength="4000" placeholder="메타 뮤즈에게 물어보기…"></textarea>
+        <div class="desk-form-foot">
+          <span class="hint" id="deskHint">답이 오면 여기 카드에 쌓여요</span>
+          <button class="primary" type="submit" id="deskSend">지시 보내기</button>
+        </div>
+      </form>
+
+      <div class="section-head">
+        <h3>지시 카드</h3>
+        <span class="section-count" id="deskCountInline">0</span>
+      </div>
+      <div class="desk-cards" id="deskCards"></div>
+    </section>
+
+    <!-- 에이전트 채팅방 -->
+    <section class="panel panel--room" id="panel-room" role="tabpanel" aria-label="에이전트 채팅방" hidden>
+      <div class="room-toolbar">
+        <div class="participants" aria-label="참여자">
+          <span class="p-chip p-chip--me">나</span>
+          <span class="p-chip p-chip--pickle">🥒 피클AI</span>
+          <span class="p-chip p-chip--muse">✨ 뮤즈</span>
+        </div>
+        <div class="room-tools">
+          <button class="tool-btn" id="tidyBtn" type="button" aria-pressed="false">🧹 정리</button>
+          <button class="tool-btn" id="undoTidyBtn" type="button" disabled>↩︎ 되돌리기</button>
+        </div>
+      </div>
+
+      <div class="messages" id="messages" aria-live="polite"></div>
+
+      <div class="statusline" id="roomStatus">
+        <span class="status-dot"></span>
+        <span id="roomStatusText">동기화 중…</span>
+      </div>
+
+      <form class="composer" id="roomForm">
+        <div class="composer-top">
+          <div class="mode-switch" role="group" aria-label="질문 방식">
+            <button class="mode is-active" type="button" data-mode="single">💬 1회 질문</button>
+            <button class="mode" type="button" data-mode="meeting">🤝 자동 회의</button>
+          </div>
+          <div class="turn-pills" id="turnPills" role="group" aria-label="회의 턴 수" hidden>
+            <button class="pill" type="button" data-turns="4">4턴</button>
+            <button class="pill" type="button" data-turns="6">6턴</button>
+            <button class="pill" type="button" data-turns="8">8턴</button>
+          </div>
+        </div>
+
+        <div class="composer-target" id="composerTarget">
+          <button class="mini-target is-active" type="button" data-target="web">✨ 메타 뮤즈</button>
+          <button class="mini-target" type="button" data-target="pickle">🥒 피클 AI</button>
+        </div>
+
+        <div class="input-row">
+          <label class="sr-only" for="roomInput">메시지</label>
+          <textarea id="roomInput" rows="1" maxlength="4000" placeholder="메타 뮤즈에게 물어보기…"></textarea>
+          <button class="send-btn" type="submit" id="roomSend" aria-label="보내기">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <p class="composer-hint" id="roomHint">답한 AI가 한 번만 답해요 · 뮤즈 1분 · 피클 5분</p>
+      </form>
+    </section>
+  </main>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
