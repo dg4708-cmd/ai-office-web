@@ -222,6 +222,8 @@
           });
           const slot = $("#gsiButton");
           slot.innerHTML = "";
+          const slotWidth = Math.round(slot.getBoundingClientRect().width || 0);
+          const buttonWidth = Math.max(200, Math.min(320, slotWidth || 312));
           gsi.renderButton(slot, {
             type: "standard",
             theme: "outline",
@@ -230,7 +232,7 @@
             text: "signin_with",
             logo_alignment: "left",
             locale: "ko",
-            width: 312,
+            width: buttonWidth,
           });
           $("#retryGoogle").hidden = true;
         } catch (error) {
