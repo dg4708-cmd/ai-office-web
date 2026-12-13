@@ -11,6 +11,19 @@
 - 2턴 이후 중계문은 가운데 한 줄 배지(`🤝 회의 2/4 · 피클AI에게 전달 중`)로 접습니다. 펼치기 없음.
 - `🧹 정리` / `↩︎ 되돌리기`는 화면에만 적용되고 서버 기록은 건드리지 않습니다.
 
+## 배포 (중요 — Pages는 gh-pages 브랜치에서 배포됩니다)
+
+이 저장소의 Pages 설정은 저장소를 만든 직후 자동으로 잡혔고, 배포 브랜치가 **`gh-pages`** 입니다.
+그래서 `main`에만 커밋하면 사이트가 바뀌지 않습니다. 커밋 후에는:
+
+```bash
+chmod +x deploy.sh && ./deploy.sh
+# = git push origin main && git push origin main:gh-pages
+```
+
+GitHub 저장소 → Settings → Pages → Source를 `main` / `/ (root)`로 바꾸면 이 동기화가 필요 없어집니다
+(관리자 권한이 필요한 설정이라 Pickle의 GitHub 연결로는 바꿀 수 없습니다).
+
 ## 설정 (값 2개)
 
 `config.js`의 두 값만 채우면 됩니다. **공개 값만** 넣습니다.
